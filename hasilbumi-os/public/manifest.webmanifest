@@ -1,0 +1,10 @@
+{
+  "name": "HasilBumi OS",
+  "short_name": "HasilBumi",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#040906",
+  "theme_color": "#040906",
+  "lang": "id",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

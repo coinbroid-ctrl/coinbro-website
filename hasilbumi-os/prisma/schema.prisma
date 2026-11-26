@@ -1,0 +1,201 @@
+// HasilBumi OS — skema database
+// Default SQLite (file lokal). Untuk PostgreSQL: ganti provider = "postgresql"
+// dan DATABASE_URL di .env, lalu jalankan `npm run db:push`.
+//
+// Aturan data:
+// - Tidak ada hard delete. Hapus = isi kolom deletedAt (soft delete).
+// - Kolom `date` (tanggal transaksi asli) & `createdAt` tidak boleh diubah saat edit
+//   (dijaga di src/lib/crud.ts).
+// - Semua perubahan dicatat di AuditLog (data lama + data baru).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Warehouse {
+  id        String    @id @default(cuid())
+  name      String
+  location  String?
+  lat       Float?
+  lng       Float?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  movements StockMovement[]
+  cash      CashEntry[]
+  debts     Debt[]
+  shipments Shipment[]
+}
+
+model Commodity {
+  id        String    @id @default(cuid())
+  name      String
+  color     String    @default("#9BE15D")
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  movements StockMovement[]
+  shipments Shipment[]
+}
+
+/// type: PENGEPUL | SUPPLIER | PEMBELI | SOPIR | BURUH | LAINNYA
+model Contact {
+  id        String    @id @default(cuid())
+  name      String
+  type      String    @default("PENGEPUL")
+  phone     String?
+  location  String?
+  lat       Float?
+  lng       Float?
+  notes     String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  movements StockMovement[]
+  cash      CashEntry[]
+  debts     Debt[]
+  shipments Shipment[]
+}
+
+/// direction: IN (barang masuk) | OUT (barang keluar)
+model StockMovement {
+  id          String    @id @default(cuid())
+  date        DateTime
+  direction   String
+  warehouseId String
+  commodityId String
+  sacks       Int       @default(0)
+  grossKg     Float     @default(0)
+  netKg       Float     @default(0)
+  moisture    Float?
+  grade       String?
+  contactId   String?
+  pricePerKg  Float?
+  photoUrl    String?
+  notes       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id])
+  commodity Commodity @relation(fields: [commodityId], references: [id])
+  contact   Contact?  @relation(fields: [contactId], references: [id])
+
+  @@index([warehouseId, commodityId])
+  @@index([date])
+}
+
+/// kind: PEMASUKAN | PENGELUARAN | BIAYA
+/// paidBy: siapa yang bayar ("Kas Gudang", "Bos", "Cici", ...). Hanya "Kas Gudang"
+/// yang mengurangi saldo kas gudang.
+model CashEntry {
+  id          String    @id @default(cuid())
+  date        DateTime
+  kind        String
+  category    String
+  amount      Float
+  paidBy      String    @default("Kas Gudang")
+  description String?
+  warehouseId String?
+  contactId   String?
+  photoUrl    String?
+  /// id data asal (cicilan / barang masuk) bila entri kas dibuat otomatis
+  refId       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  warehouse Warehouse? @relation(fields: [warehouseId], references: [id])
+  contact   Contact?   @relation(fields: [contactId], references: [id])
+
+  @@index([refId])
+
+  @@index([date])
+}
+
+/// kind: UTANG (saya utang ke pengepul) | PIUTANG (pembeli utang ke saya)
+model Debt {
+  id          String    @id @default(cuid())
+  date        DateTime
+  kind        String
+  contactId   String
+  warehouseId String?
+  amount      Float
+  description String?
+  dueDate     DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  contact   Contact       @relation(fields: [contactId], references: [id])
+  warehouse Warehouse?    @relation(fields: [warehouseId], references: [id])
+  payments  DebtPayment[]
+}
+
+model DebtPayment {
+  id        String    @id @default(cuid())
+  debtId    String
+  date      DateTime
+  amount    Float
+  paidBy    String    @default("Kas Gudang")
+  note      String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  debt Debt @relation(fields: [debtId], references: [id])
+}
+
+/// status: DISIAPKAN | DIMUAT | DIJALAN | SAMPAI | BATAL
+model Shipment {
+  id          String    @id @default(cuid())
+  date        DateTime
+  warehouseId String
+  commodityId String?
+  vehicle     String    @default("Truk")
+  plate       String?
+  driverId    String?
+  destination String
+  destLat     Float?
+  destLng     Float?
+  sacks       Int       @default(0)
+  weightKg    Float     @default(0)
+  status      String    @default("DISIAPKAN")
+  notes       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  warehouse Warehouse  @relation(fields: [warehouseId], references: [id])
+  commodity Commodity? @relation(fields: [commodityId], references: [id])
+  driver    Contact?   @relation(fields: [driverId], references: [id])
+}
+
+model Setting {
+  key   String @id
+  value String
+}
+
+/// action: CREATE | UPDATE | DELETE | RESTORE
+model AuditLog {
+  id       String   @id @default(cuid())
+  at       DateTime @default(now())
+  entity   String
+  entityId String
+  action   String
+  before   String?
+  after    String?
+  actor    String   @default("Kepala Gudang")
+  source   String   @default("manual")
+
+  @@index([entity, entityId])
+  @@index([at])
+}
