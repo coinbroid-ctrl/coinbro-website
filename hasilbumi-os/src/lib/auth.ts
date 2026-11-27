@@ -3,7 +3,8 @@ export const SESSION_COOKIE = "hb_session";
 const enc = new TextEncoder();
 
 async function hmac(data: string) {
-  const secret = process.env.SESSION_SECRET || "dev-secret-ganti-saya";
+  // Tanpa SESSION_SECRET, pakai DATABASE_URL (berisi password DB, rahasia di server).
+  const secret = process.env.SESSION_SECRET || process.env.DATABASE_URL || "dev-secret-ganti-saya";
   const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const sig = await crypto.subtle.sign("HMAC", key, enc.encode(data));
   return Array.from(new Uint8Array(sig), (b) => b.toString(16).padStart(2, "0")).join("");

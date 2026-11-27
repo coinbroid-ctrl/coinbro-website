@@ -4,29 +4,33 @@ Aplikasi pencatatan bisnis hasil bumi (cengkeh, mente, dan komoditas lain), dibu
 
 Dibangun dengan Next.js 15 (App Router), TypeScript, Tailwind 4, Prisma, React Three Fiber + drei, Framer Motion, dan Claude API.
 
-## Menjalankan
+## Online (HP + laptop, data sama)
 
+Aplikasi ini dibuat untuk dipasang online. HP dan laptop cukup membuka satu alamat.
+
+1. **Vercel** (https://vercel.com): masuk pakai akun GitHub, lalu **Add New → Project** dan pilih repo aplikasi ini → **Deploy**.
+2. Di project Vercel: **Storage → Create Database → Neon (Postgres)** → **Connect**. Langkah ini otomatis mengisi `DATABASE_URL`.
+3. **Settings → Environment Variables**, tambahkan:
+   - `APP_PIN`: PIN untuk masuk (wajib; tanpa ini aplikasi online menolak dibuka)
+   - `ANTHROPIC_API_KEY`: kunci Claude API (untuk fitur AI)
+4. Buka **Deployments → ⋯ → Redeploy**.
+
+Saat build, tabel database dibuat dan diisi data awal secara otomatis (3 gudang, 3 komoditas). Data awal hanya diisi kalau database masih kosong.
+
+Di HP: buka alamatnya di Chrome → menu ⋮ → **Tambahkan ke layar utama**.
+
+### Menjalankan di komputer (untuk pengembang)
 ```bash
-cd hasilbumi-os
-cp .env.example .env        # lalu isi ANTHROPIC_API_KEY, APP_PIN, SESSION_SECRET
+cp .env.example .env    # isi DATABASE_URL ke PostgreSQL
 npm install
-npm run setup               # buat tabel + 3 gudang & 3 komoditas awal
-npm run dev                 # http://localhost:3000
+npm run build && npm start      # atau: npx prisma db push && npm run db:seed && npm run dev
 ```
-
-- `npm run db:demo` mengisi database kosong dengan data contoh (bukan `setup`).
-- Untuk produksi: `npm run build && npm start`.
-- Buka dari HP di jaringan yang sama lewat `http://IP-laptop:3000`. Di Chrome, pilih **Tambahkan ke layar utama** supaya terpasang seperti aplikasi (PWA).
-
-### Database
-Bawaannya SQLite (file `prisma/dev.db`). Untuk PostgreSQL (mis. Supabase/Neon), ganti `provider = "postgresql"` di `prisma/schema.prisma`, isi `DATABASE_URL`, lalu jalankan `npm run db:push`.
-
-### Hosting
-Foto nota disimpan di `data/uploads/`. Pakai server yang punya disk tetap (VPS, Railway, Fly.io dengan volume). Di hosting serverless seperti Vercel, file foto dan SQLite tidak bertahan, jadi pakai PostgreSQL dan ganti penyimpanan foto ke S3/R2.
+`npm run db:demo` mengisi database kosong dengan data contoh.
 
 ## Keamanan
 - `ANTHROPIC_API_KEY` hanya dibaca di server (`src/lib/ai.ts`, `import "server-only"`) dan tidak pernah dikirim ke browser.
-- Isi `APP_PIN` untuk mengunci aplikasi. Sesi disimpan di cookie httpOnly yang ditandatangani HMAC dan berlaku 30 hari.
+- `APP_PIN` wajib saat online. Sesi disimpan di cookie httpOnly yang ditandatangani HMAC dan berlaku 30 hari.
+- Foto nota disimpan di database (tabel `Photo`), jadi aman di hosting serverless.
 
 ## Aturan data
 - **Tidak ada hapus permanen.** Hapus berarti soft delete (`deletedAt`). Data bisa dipulihkan di menu Riwayat.

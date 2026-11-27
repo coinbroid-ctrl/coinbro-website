@@ -1,6 +1,6 @@
 // HasilBumi OS — skema database
-// Default SQLite (file lokal). Untuk PostgreSQL: ganti provider = "postgresql"
-// dan DATABASE_URL di .env, lalu jalankan `npm run db:push`.
+// Database online PostgreSQL (mis. Neon / Supabase / Railway), supaya HP & laptop
+// memakai data yang sama. Isi DATABASE_URL di pengaturan hosting / .env.
 //
 // Aturan data:
 // - Tidak ada hard delete. Hapus = isi kolom deletedAt (soft delete).
@@ -13,7 +13,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -198,4 +198,12 @@ model AuditLog {
 
   @@index([entity, entityId])
   @@index([at])
+}
+
+/// Foto nota/bukti disimpan di database (hosting online tidak menyimpan file).
+model Photo {
+  id        String   @id @default(cuid())
+  mime      String
+  data      Bytes
+  createdAt DateTime @default(now())
 }
